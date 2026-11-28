@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14161b">
+  <title>Chess Online</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-theme="classic">
+  <div id="toasts" aria-live="polite"></div>
+
+  <!-- ============================ HOME ============================ -->
+  <section id="home" class="screen">
+    <div class="home-wrap">
+      <header class="hero">
+        <div class="brand"><span class="logo">&#9822;&#xFE0E;</span><h1>Chess<span>Online</span></h1></div>
+        <p class="tagline">Play a friend anywhere with a link, take on the computer, or share one screen.</p>
+      </header>
+
+      <div class="name-row">
+        <label for="nameInput">Your name</label>
+        <input id="nameInput" maxlength="20" placeholder="Guest" autocomplete="nickname">
+      </div>
+
+      <div id="resumeBox" class="resume hidden">
+        <div><strong>Game in progress</strong><span id="resumeCode"></span></div>
+        <button id="resumeBtn" class="btn primary small">Resume</button>
+      </div>
+
+      <div class="cards">
+        <article class="menu-card featured">
+          <div class="mc-head"><span class="mc-icon">&#9823;&#xFE0E;</span><h2>Play a friend online</h2></div>
+          <p class="mc-sub">Create a game, then send the link to your opponent.</p>
+
+          <div class="field">
+            <span class="lbl">I play as</span>
+            <div class="seg" id="onlineColor" data-value="r">
+              <button data-value="w">White</button>
+              <button data-value="r" class="on">Random</button>
+              <button data-value="b">Black</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="lbl">Time control</span>
+            <select id="onlineTime">
+              <option value="0+0">Unlimited</option>
+              <option value="1+0">1 min &middot; Bullet</option>
+              <option value="3+0">3 min &middot; Blitz</option>
+              <option value="3+2">3 | 2 &middot; Blitz</option>
+              <option value="5+0" selected>5 min &middot; Blitz</option>
+              <option value="10+0">10 min &middot; Rapid</option>
+              <option value="10+5">10 | 5 &middot; Rapid</option>
+              <option value="15+10">15 | 10 &middot; Rapid</option>
+              <option value="30+0">30 min &middot; Classical</option>
+            </select>
+          </div>
+          <button id="createBtn" class="btn primary big">Create game</button>
+
+          <div class="divider"><span>or join with a code</span></div>
+          <div class="join-row">
+            <input id="joinCode" placeholder="ABCDE" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
+            <button id="joinBtn" class="btn">Join</button>
+          </div>
+        </article>
+
+        <article class="menu-card">
+          <div class="mc-head"><span class="mc-icon">&#9819;&#xFE0E;</span><h2>Play the computer</h2></div>
+          <p class="mc-sub">Practice on your own at any level.</p>
+          <div class="field">
+            <span class="lbl">Difficulty</span>
+            <div class="seg" id="aiLevel" data-value="2">
+              <button data-value="1">Easy</button>
+              <button data-value="2" class="on">Medium</button>
+              <button data-value="3">Hard</button>
+              <button data-value="4">Expert</button>
+            </div>
+          </div>
+          <div class="field">
+            <span class="lbl">I play as</span>
+            <div class="seg" id="aiColor" data-value="w">
+              <button data-value="w" class="on">White</button>
+              <button data-value="r">Random</button>
+              <button data-value="b">Black</button>
+            </div>
+          </div>
+          <button id="aiBtn" class="btn primary big">Start game</button>
+        </article>
+
+        <article class="menu-card">
+          <div class="mc-head"><span class="mc-icon">&#9820;&#xFE0E;</span><h2>Pass &amp; play</h2></div>
+          <p class="mc-sub">Two players, one screen. Great for the sofa or a tablet.</p>
+          <button id="localBtn" class="btn primary big">Start game</button>
+        </article>
+      </div>
+
+      <footer class="foot">Full rules supported: castling, en passant, promotion, draws by repetition and the fifty-move rule.</footer>
+    </div>
+  </section>
+
+  <!-- ============================ GAME ============================ -->
+  <section id="game" class="screen hidden">
+    <nav class="bar">
+      <button id="homeBtn" class="icon-btn" title="Leave game" aria-label="Leave game">&#8592;</button>
+      <div class="bar-title"><span id="barTitle">Chess</span><span id="barSub" class="bar-sub"></span></div>
+      <div class="bar-right">
+        <span id="connDot" class="conn hidden" title="Connection"></span>
+        <button id="settingsBtn" class="icon-btn" title="Settings" aria-label="Settings">&#9881;&#xFE0E;</button>
+      </div>
+    </nav>
+
+    <div class="game-layout">
+      <div class="board-col">
+        <div class="pcard" id="topCard">
+          <div class="avatar" id="topAvatar"></div>
+          <div class="pinfo">
+            <div class="pname"><span id="topName"></span><span id="topTag" class="ptag"></span><i id="topDot" class="pdot"></i></div>
+            <div class="pcap" id="topCap"></div>
+          </div>
+          <div class="clock" id="topClock">0:00</div>
+        </div>
+
+        <div class="board-frame">
+          <div id="board" class="board" role="application" aria-label="Chess board"></div>
+        </div>
+
+        <div class="pcard" id="botCard">
+          <div class="avatar" id="botAvatar"></div>
+          <div class="pinfo">
+            <div class="pname"><span id="botName"></span><span id="botTag" class="ptag"></span><i id="botDot" class="pdot"></i></div>
+            <div class="pcap" id="botCap"></div>
+          </div>
+          <div class="clock" id="botClock">0:00</div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <div class="card status-card" id="statusCard">
+          <div id="statusMain" class="status-main"></div>
+          <div id="statusSub" class="status-sub"></div>
+          <div id="offerBox" class="offer hidden">
+            <span>Your opponent offers a draw</span>
+            <div>
+              <button id="acceptDraw" class="btn small primary">Accept</button>
+              <button id="declineDraw" class="btn small">Decline</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card hidden" id="inviteCard">
+          <h3>Invite your opponent</h3>
+          <div class="copy-row">
+            <input id="inviteLink" readonly aria-label="Invite link">
+            <button id="copyBtn" class="btn">Copy</button>
+          </div>
+          <div class="code-line"><span>Game code</span><b id="inviteCode"></b></div>
+          <button id="shareBtn" class="btn small hidden">Share&hellip;</button>
+        </div>
+
+        <div class="card moves-card">
+          <div class="moves-head">
+            <h3>Moves</h3>
+            <div class="nav-btns">
+              <button id="navStart" class="nav" title="First move" aria-label="First move">&#9198;&#xFE0E;</button>
+              <button id="navPrev" class="nav" title="Previous (&#8592;)" aria-label="Previous move">&#9664;&#xFE0E;</button>
+              <button id="navNext" class="nav" title="Next (&#8594;)" aria-label="Next move">&#9654;&#xFE0E;</button>
+              <button id="navEnd" class="nav" title="Latest move" aria-label="Latest move">&#9197;&#xFE0E;</button>
+            </div>
+          </div>
+          <div id="moves" class="moves"></div>
+        </div>
+
+        <div class="card actions" id="actions">
+          <button id="flipBtn" class="btn">Flip board</button>
+          <button id="undoBtn" class="btn">Undo</button>
+          <button id="drawBtn" class="btn">Offer draw</button>
+          <button id="resignBtn" class="btn danger">Resign</button>
+          <button id="rematchBtn" class="btn primary">Rematch</button>
+          <button id="newBtn" class="btn primary">New game</button>
+        </div>
+
+        <div class="card chat hidden" id="chatCard">
+          <h3>Chat</h3>
+          <div id="chatLog" class="chat-log"></div>
+          <form id="chatForm" class="chat-form" autocomplete="off">
+            <input id="chatInput" maxlength="200" placeholder="Say something nice&hellip;">
+            <button class="btn">Send</button>
+          </form>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- ============================ MODALS ============================ -->
+  <div id="promoModal" class="modal hidden">
+    <div class="dialog">
+      <h3>Promote pawn</h3>
+      <div class="promo-choices" id="promoChoices"></div>
+    </div>
+  </div>
+
+  <div id="resultModal" class="modal hidden">
+    <div class="dialog">
+      <div class="result-emoji" id="resultIcon"></div>
+      <h3 id="resultTitle"></h3>
+      <p id="resultText"></p>
+      <div class="btns center">
+        <button id="resultRematch" class="btn primary">Rematch</button>
+        <button id="resultNew" class="btn primary">New game</button>
+        <button id="resultClose" class="btn">Review board</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="nameModal" class="modal hidden">
+    <form class="dialog" id="nameForm">
+      <h3>Join the game</h3>
+      <p>Pick a name your opponent will see.</p>
+      <input id="nameModalInput" maxlength="20" placeholder="Your name" autocomplete="nickname">
+      <div class="btns center"><button class="btn primary">Join</button></div>
+    </form>
+  </div>
+
+  <div id="settingsModal" class="modal hidden">
+    <div class="dialog left">
+      <h3>Settings</h3>
+      <div class="field">
+        <span class="lbl">Board theme</span>
+        <div class="swatches" id="themeSwatches">
+          <button data-theme="classic" title="Classic"><i style="--a:#f0d9b5;--b:#b58863"></i></button>
+          <button data-theme="green" title="Green"><i style="--a:#eeeed2;--b:#769656"></i></button>
+          <button data-theme="blue" title="Blue"><i style="--a:#dee3e6;--b:#8ca2ad"></i></button>
+          <button data-theme="slate" title="Slate"><i style="--a:#d2d6de;--b:#6b7a8f"></i></button>
+          <button data-theme="rose" title="Rose"><i style="--a:#f3e1e1;--b:#b97a82"></i></button>
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="optSound"> Sound effects</label>
+      <label class="check"><input type="checkbox" id="optHints"> Show legal move hints</label>
+      <div class="btns center"><button id="settingsClose" class="btn primary">Done</button></div>
+    </div>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
