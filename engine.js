@@ -1,8 +1,3 @@
-/* =========================================================
-   Chess engine – shared by the browser and the Node server.
-   Board: board[r][c], r = 0 is rank 8 (top), c = 0 is file a.
-   Pieces: 'wK', 'bP', ... (colour + type)
-   ========================================================= */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Chess = factory();
