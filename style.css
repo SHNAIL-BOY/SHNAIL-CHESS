@@ -156,12 +156,11 @@ input:focus, select:focus, .btn:focus-visible, button:focus-visible { outline: 2
   display: flex; align-items: center; gap: 10px; height: 54px; padding: 0 2px;
 }
 .avatar {
-  width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 1.5rem; flex: none;
-  background: var(--panel2); border: 1px solid var(--line);
-  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif;
+  width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; flex: none;
+  background: linear-gradient(145deg, #fdfdfd, #cfd3da); border: 1px solid var(--line);
 }
-.avatar.w { background: linear-gradient(145deg, #fdfdfd, #cfd3da); color: #222; }
-.avatar.b { background: linear-gradient(145deg, #3b4150, #1b1e26); color: #f2f2f2; }
+.avatar.w, .avatar.b { background: linear-gradient(145deg, #fdfdfd, #cfd3da); }
+.avatar-sprite { width: 88%; height: 88%; object-fit: contain; image-rendering: pixelated; }
 .pinfo { flex: 1; min-width: 0; }
 .pname { font-weight: 700; display: flex; align-items: center; gap: 7px; white-space: nowrap; overflow: hidden; }
 .pname #topName, .pname #botName { overflow: hidden; text-overflow: ellipsis; }
@@ -170,9 +169,8 @@ input:focus, select:focus, .btn:focus-visible, button:focus-visible { outline: 2
 .pdot.show { display: inline-block; }
 .pdot.on { background: var(--accent); }
 .pcap { height: 20px; display: flex; align-items: center; gap: 0; overflow: hidden; }
-.pcap .cp { font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; font-size: 1.05rem; line-height: 1; margin-right: -3px; }
-.pcap .cp.w { color: #f4f4f4; text-shadow: 0 0 1px #000, 0 0 2px #000; }
-.pcap .cp.b { color: #262626; text-shadow: 0 0 2px rgba(255, 255, 255, .3); }
+.pcap .cp { width: 15px; height: 19px; display: inline-flex; align-items: center; justify-content: center; margin-right: -2px; flex: none; }
+.captured-sprite { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 .pcap .adv { margin-left: 9px; font-size: .78rem; color: var(--muted); font-weight: 700; }
 .pcard.turn .avatar { box-shadow: 0 0 0 2px var(--accent); }
 
@@ -211,14 +209,9 @@ input:focus, select:focus, .btn:focus-visible, button:focus-visible { outline: 2
 .pc {
   position: absolute; inset: 0; z-index: 2;
   display: flex; align-items: center; justify-content: center;
-  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", serif;
-  font-size: calc(var(--board) / 8 * .84);
-  line-height: 1;
   pointer-events: none;
-  filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, .35));
 }
-.pc.w { color: #fff; text-shadow: 0 0 1px #000, 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
-.pc.b { color: #1d1d1f; text-shadow: 0 0 2px rgba(255, 255, 255, .4); }
+.pc-sprite { width: 96%; height: 96%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 2px 1.5px rgba(0, 0, 0, .35)); }
 .pc.anim { transition: transform .2s cubic-bezier(.2, .8, .2, 1); z-index: 6; }
 .pc.dragging { opacity: .28; }
 
@@ -230,11 +223,9 @@ input:focus, select:focus, .btn:focus-visible, button:focus-visible { outline: 2
 .ghost {
   position: fixed; z-index: 200; pointer-events: none; display: flex; align-items: center; justify-content: center;
   transform: translate(-50%, -62%) scale(1.15);
-  font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Apple Symbols", serif;
-  line-height: 1; filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .45));
+  filter: drop-shadow(0 8px 8px rgba(0, 0, 0, .45));
 }
-.ghost.w { color: #fff; text-shadow: 0 0 1px #000, 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000; }
-.ghost.b { color: #1d1d1f; }
+.ghost-sprite { width: 96%; height: 96%; object-fit: contain; image-rendering: pixelated; }
 
 /* ------------------------------ side panel ------------------------------ */
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
@@ -302,9 +293,8 @@ input:focus, select:focus, .btn:focus-visible, button:focus-visible { outline: 2
 .promo-choices { display: flex; gap: 10px; justify-content: center; margin-top: 12px; }
 .promo-choices button { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; width: 70px; height: 70px; cursor: pointer; display: grid; place-items: center; }
 .promo-choices button:hover { background: #38404f; border-color: var(--accent); }
-.promo-choices .pcx { font-size: 3rem; line-height: 1; font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; }
-.promo-choices .pcx.w { color: #fff; text-shadow: 0 0 1px #000, 0 0 2px #000, 1px 1px 0 #000, -1px -1px 0 #000; }
-.promo-choices .pcx.b { color: #1d1d1f; text-shadow: 0 0 2px rgba(255, 255, 255, .4); }
+.promo-choices .pcx { width: 58px; height: 58px; display: grid; place-items: center; }
+.promo-sprite { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
 
 .swatches { display: flex; gap: 10px; }
 .swatches button { padding: 0; border: 2px solid transparent; background: none; border-radius: 10px; cursor: pointer; }
