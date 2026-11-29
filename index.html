@@ -49,8 +49,8 @@
       </header>
 
       <div class="name-row">
-        <label for="nameInput">Your name</label>
-        <input id="nameInput" maxlength="20" placeholder="Guest" autocomplete="nickname">
+        <span>Playing as</span>
+        <strong id="currentDisplayName">guest-1</strong>
       </div>
 
       <div id="resumeBox" class="resume hidden">
@@ -242,15 +242,6 @@
         <button id="resultClose" class="btn">Review board</button>
       </div>
     </div>
-  </div>
-
-  <div id="nameModal" class="modal hidden">
-    <form class="dialog" id="nameForm">
-      <h3>Join the game</h3>
-      <p>Pick a name your opponent will see.</p>
-      <input id="nameModalInput" maxlength="20" placeholder="Your name" autocomplete="nickname">
-      <div class="btns center"><button class="btn primary">Join</button></div>
-    </form>
   </div>
 
   <div id="settingsModal" class="modal hidden">
