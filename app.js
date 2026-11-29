@@ -4,6 +4,7 @@
   const { opp, legalMoves, inCheck, kingPos, positionKey, initialState, gameResult, playMove, findMove } = C;
   const VAL = C.VAL;
   const PIECE_FILE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+  const DEFAULT_AVATAR = 'assets/default-avatar.svg';
   function pieceImage(piece, className) {
     const img = document.createElement('img');
     const color = piece[0] === 'w' ? 'white' : 'black';
@@ -175,6 +176,32 @@
   /* -------------------------- accounts / ratings / friends -------------------------- */
   let accountUser = null, accountProfile = null;
   const accountNotice = msg => toast(msg, 'ok');
+
+  function setAccountShortcut(user, profile) {
+    const avatar = $('accountToggleAvatar');
+    avatar.src = (profile && profile.avatar_url) || DEFAULT_AVATAR;
+    avatar.onerror = () => { avatar.onerror = null; avatar.src = DEFAULT_AVATAR; };
+    $('accountToggleName').textContent = profile?.username || (user ? 'Signed in' : 'Guest');
+    $('accountToggle').setAttribute('aria-label', `Open account panel: ${profile?.username || (user ? 'Signed in' : 'Guest')}`);
+  }
+  function openAccountDrawer() {
+    $('accountDrawer').classList.remove('hidden');
+    $('accountBackdrop').classList.remove('hidden');
+    $('accountToggle').setAttribute('aria-expanded', 'true');
+    document.body.classList.add('account-drawer-open');
+    setTimeout(() => ($('authControls').classList.contains('hidden') ? $('accountClose') : $('authEmail')).focus(), 30);
+  }
+  function closeAccountDrawer() {
+    $('accountDrawer').classList.add('hidden');
+    $('accountBackdrop').classList.add('hidden');
+    $('accountToggle').setAttribute('aria-expanded', 'false');
+    document.body.classList.remove('account-drawer-open');
+    $('accountToggle').focus();
+  }
+  $('accountToggle').addEventListener('click', openAccountDrawer);
+  $('accountClose').addEventListener('click', closeAccountDrawer);
+  $('accountBackdrop').addEventListener('click', closeAccountDrawer);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('accountDrawer').classList.contains('hidden')) closeAccountDrawer(); });
   async function loadAccount() {
     if (!sb) return;
     const { data: { user } } = await sb.auth.getUser();
@@ -182,20 +209,26 @@
     $('authControls').classList.toggle('hidden', !!user);
     $('profileControls').classList.toggle('hidden', !user);
     if (!user) {
+      accountProfile = null;
       $('accountHeading').textContent = 'Guest account';
       $('accountSummary').textContent = 'Sign in to save your rating, profile and friends.';
-      $('profileAvatar').src = 'assets/default-avatar.svg';
+      $('profileAvatar').src = DEFAULT_AVATAR;
+      setAccountShortcut(null, null);
+      if (G) renderPlayers();
       return;
     }
+    setAccountShortcut(user, accountProfile);
     const { data, error } = await sb.from('chess_profiles').select('*').eq('id', user.id).maybeSingle();
     if (error) { toast('Account tables need the SQL setup: ' + error.message, 'err'); return; }
-    accountProfile = data;
-    $('accountHeading').textContent = data.username || user.email;
+    accountProfile = data || null;
+    $('accountHeading').textContent = data?.username || user.email;
     $('accountSummary').textContent = user.email;
-    $('profileRating').textContent = data.rating ?? 1200;
-    $('profileGames').textContent = data.games_played ?? 0;
-    $('profileAvatar').src = data.avatar_url || 'assets/default-avatar.svg';
+    $('profileRating').textContent = data?.rating ?? 1200;
+    $('profileGames').textContent = data?.games_played ?? 0;
+    $('profileAvatar').src = data?.avatar_url || DEFAULT_AVATAR;
+    setAccountShortcut(user, data);
     await loadFriends();
+    if (G) renderPlayers();
   }
   async function loadFriends() {
     if (!accountUser) return;
@@ -237,7 +270,7 @@
   }
   $('signInBtn').addEventListener('click',()=>signIn(false));
   $('signUpBtn').addEventListener('click',()=>signIn(true));
-  $('signOutBtn').addEventListener('click',async()=>{await sb.auth.signOut();accountUser=null;accountProfile=null;loadAccount();});
+  $('signOutBtn').addEventListener('click',async()=>{await sb.auth.signOut();accountUser=null;accountProfile=null;await loadAccount();});
   $('addFriendBtn').addEventListener('click',async()=>{
     if(!accountUser)return;
     const username=$('friendUsername').value.trim(); if(!username)return;
@@ -257,11 +290,26 @@
     const {data}=sb.storage.from('chess-avatars').getPublicUrl(path);
     const url=data.publicUrl+'?v='+Date.now();
     const {error}=await sb.from('chess_profiles').update({avatar_url:url}).eq('id',accountUser.id);
-    if(error)toast(error.message,'err');else{$('profileAvatar').src=url;accountNotice('Profile picture updated');}
+    if(error)toast(error.message,'err');else{accountProfile={...(accountProfile||{}),avatar_url:url};$('profileAvatar').src=url;setAccountShortcut(accountUser,accountProfile);if(G)renderPlayers();accountNotice('Profile picture updated');}
   });
   if (sb) {
     sb.auth.onAuthStateChange((_event, session)=>{accountUser=session?.user||null;setTimeout(loadAccount,0);});
     loadAccount();
+  }
+
+  async function refreshRoomProfiles(o) {
+    if (!sb || !accountUser || !o || online !== o) return;
+    try {
+      const { data, error } = await sb.rpc('chess_get_room_profiles', { p_code: o.code, p_token: o.token || '' });
+      if (error) { console.warn('Room profile lookup unavailable:', error.message); return; }
+      const profiles = data || {};
+      const signature = JSON.stringify(profiles);
+      if (signature !== o.profileSignature) {
+        o.profileSignature = signature;
+        o.playerProfiles = profiles;
+        if (G && online === o) renderPlayers();
+      }
+    } catch (e) { console.warn('Room profile lookup failed:', e); }
   }
 
 
@@ -342,7 +390,7 @@
     resetUi();
     mode = 'online';
     online = {
-      code, token, role: 's', snap: null, es: null, connected: false, gameNo: null, chatCount: -1,
+      code, token, role: 's', snap: null, es: null, connected: false, gameNo: null, chatCount: -1, playerProfiles: {}, profileSignature: '', profileRefreshAt: 0,
       clock: { w: 0, b: 0, running: false, turn: 'w', at: 0 },
     };
     G = freshGame(); analyze();
@@ -424,7 +472,12 @@
       o.accountLinked = true;
       sb.rpc('chess_link_room_account',{p_code:o.code,p_token:o.token}).then(({error})=>{
         if(error){o.accountLinked=false;console.warn('Could not link account to match:',error.message);}
+        else refreshRoomProfiles(o);
       });
+    }
+    if (accountUser && Date.now() - (o.profileRefreshAt || 0) > 5000) {
+      o.profileRefreshAt = Date.now();
+      refreshRoomProfiles(o);
     }
 
     o.clock = { w: s.clock.w, b: s.clock.b, running: s.clock.running, turn: s.clock.turn, at: performance.now() };
@@ -722,14 +775,16 @@
   function playerInfo(col) {
     if (mode === 'online') {
       const p = online.snap && online.snap.players[col];
-      return { name: p ? p.name : 'Waiting…', you: online.role === col, conn: p ? p.connected : false, waiting: !p };
+      const profile = online.playerProfiles && online.playerProfiles[col];
+      const avatar = p?.avatar_url || profile?.avatar_url || (online.role === col ? accountProfile?.avatar_url : null) || DEFAULT_AVATAR;
+      return { name: p ? p.name : 'Waiting…', avatar, you: online.role === col, conn: p ? p.connected : false, waiting: !p };
     }
     if (mode === 'ai') {
       return col === cfg.side
-        ? { name: (prefs.name || '').trim() || 'You', you: true }
-        : { name: `Computer · ${LEVELS[cfg.level]}`, you: false, thinking: ui.aiThinking };
+        ? { name: (prefs.name || '').trim() || 'You', avatar: accountProfile?.avatar_url || DEFAULT_AVATAR, you: true }
+        : { name: `Computer · ${LEVELS[cfg.level]}`, avatar: DEFAULT_AVATAR, you: false, thinking: ui.aiThinking };
     }
-    return { name: colName(col) };
+    return { name: colName(col), avatar: DEFAULT_AVATAR };
   }
 
   function capturedData(board) {
@@ -758,7 +813,13 @@
       const av = $(pre + 'Avatar');
       av.className = 'avatar ' + col;
       av.textContent = '';
-      av.appendChild(pieceImage(col + 'K', 'avatar-sprite'));
+      const avatarImg = document.createElement('img');
+      avatarImg.className = 'game-avatar-image';
+      avatarImg.src = info.avatar || DEFAULT_AVATAR;
+      avatarImg.alt = `${info.name || 'Player'} profile picture`;
+      avatarImg.draggable = false;
+      avatarImg.onerror = () => { avatarImg.onerror = null; avatarImg.src = DEFAULT_AVATAR; };
+      av.appendChild(avatarImg);
       $(pre + 'Name').textContent = info.name;
       $(pre + 'Tag').textContent = info.thinking ? 'thinking…' : (info.you && mode !== 'local' ? 'you' : '');
       const dot = $(pre + 'Dot');
