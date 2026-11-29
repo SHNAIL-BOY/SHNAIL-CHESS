@@ -25,7 +25,7 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
-  let prefs = { theme: 'classic', sound: true, hints: true, name: '' };
+  let prefs = { theme: 'classic', sound: true, hints: true };
   try { Object.assign(prefs, JSON.parse(store.get('chess.prefs') || '{}')); } catch (e) { /* ignore */ }
   function savePrefs() {
     store.set('chess.prefs', JSON.stringify(prefs));
@@ -170,8 +170,32 @@
     if (error) throw new Error(error.message || 'Room unavailable');
     return data;
   }
-  const defaultName = () => 'Guest' + (100 + Math.floor(Math.random() * 900));
-  const myName = () => (prefs.name || '').trim() || defaultName();
+  // Guests get one persistent, simple display name per browser profile.
+  // Signed-in players always use the username saved on their account.
+  function guestDisplayName() {
+    let name = store.get('chess.guestName');
+    if (!name) {
+      const next = (Number(store.get('chess.guestSequence')) || 0) + 1;
+      store.set('chess.guestSequence', String(next));
+      name = `guest-${next}`;
+      store.set('chess.guestName', name);
+    }
+    return name;
+  }
+  function accountDisplayName(user = accountUser, profile = accountProfile) {
+    const name = profile?.username || user?.user_metadata?.username || user?.email?.split('@')[0];
+    return String(name || 'Player').trim().slice(0, 20) || 'Player';
+  }
+  const currentDisplayName = () => accountUser ? accountDisplayName() : guestDisplayName();
+  const myName = () => currentDisplayName();
+  function refreshDisplayName() {
+    const name = currentDisplayName();
+    const display = $('currentDisplayName');
+    if (display) display.textContent = name;
+    if ($('accountToggleName')) $('accountToggleName').textContent = name;
+    if ($('accountToggle')) $('accountToggle').setAttribute('aria-label', `Open account panel: ${name}`);
+    return name;
+  }
 
   /* -------------------------- accounts / ratings / friends -------------------------- */
   let accountUser = null, accountProfile = null;
@@ -181,8 +205,11 @@
     const avatar = $('accountToggleAvatar');
     avatar.src = (profile && profile.avatar_url) || DEFAULT_AVATAR;
     avatar.onerror = () => { avatar.onerror = null; avatar.src = DEFAULT_AVATAR; };
-    $('accountToggleName').textContent = profile?.username || (user ? 'Signed in' : 'Guest');
-    $('accountToggle').setAttribute('aria-label', `Open account panel: ${profile?.username || (user ? 'Signed in' : 'Guest')}`);
+    const name = user ? accountDisplayName(user, profile) : guestDisplayName();
+    $('accountToggleName').textContent = name;
+    $('accountToggle').setAttribute('aria-label', `Open account panel: ${name}`);
+    const display = $('currentDisplayName');
+    if (display) display.textContent = name;
   }
   function openAccountDrawer() {
     $('accountDrawer').classList.remove('hidden');
@@ -203,30 +230,34 @@
   $('accountBackdrop').addEventListener('click', closeAccountDrawer);
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('accountDrawer').classList.contains('hidden')) closeAccountDrawer(); });
   async function loadAccount() {
-    if (!sb) return;
+    if (!sb) { refreshDisplayName(); setAccountShortcut(null, null); return; }
     const { data: { user } } = await sb.auth.getUser();
     accountUser = user || null;
     $('authControls').classList.toggle('hidden', !!user);
     $('profileControls').classList.toggle('hidden', !user);
     if (!user) {
       accountProfile = null;
-      $('accountHeading').textContent = 'Guest account';
+      $('accountHeading').textContent = guestDisplayName();
       $('accountSummary').textContent = 'Sign in to save your rating, profile and friends.';
       $('profileAvatar').src = DEFAULT_AVATAR;
       setAccountShortcut(null, null);
+      refreshDisplayName();
       if (G) renderPlayers();
       return;
     }
     setAccountShortcut(user, accountProfile);
+    $('accountHeading').textContent = accountDisplayName(user, accountProfile);
+    refreshDisplayName();
     const { data, error } = await sb.from('chess_profiles').select('*').eq('id', user.id).maybeSingle();
     if (error) { toast('Account tables need the SQL setup: ' + error.message, 'err'); return; }
-    accountProfile = data || null;
-    $('accountHeading').textContent = data?.username || user.email;
+    accountProfile = data || { username: user.user_metadata?.username || user.email?.split('@')[0] || 'Player' };
+    $('accountHeading').textContent = accountDisplayName(user, accountProfile);
     $('accountSummary').textContent = user.email;
     $('profileRating').textContent = data?.rating ?? 1200;
     $('profileGames').textContent = data?.games_played ?? 0;
     $('profileAvatar').src = data?.avatar_url || DEFAULT_AVATAR;
-    setAccountShortcut(user, data);
+    setAccountShortcut(user, accountProfile);
+    refreshDisplayName();
     await loadFriends();
     if (G) renderPlayers();
   }
@@ -259,8 +290,9 @@
     if (!box.children.length) box.textContent = 'No friends yet. Add someone by username.';
   }
   async function signIn(signUp) {
-    const email=$('authEmail').value.trim(), password=$('authPassword').value, username=$('authUsername').value.trim();
+    const email=$('authEmail').value.trim(), password=$('authPassword').value, username=$('authUsername').value.trim().slice(0,20);
     if (!email || !password) return toast('Enter your email and password','err');
+    if (signUp && !username) return toast('Choose a username for your account','err');
     const result = signUp
       ? await sb.auth.signUp({email,password,options:{data:{username}}})
       : await sb.auth.signInWithPassword({email,password});
@@ -293,7 +325,7 @@
     if(error)toast(error.message,'err');else{accountProfile={...(accountProfile||{}),avatar_url:url};$('profileAvatar').src=url;setAccountShortcut(accountUser,accountProfile);if(G)renderPlayers();accountNotice('Profile picture updated');}
   });
   if (sb) {
-    sb.auth.onAuthStateChange((_event, session)=>{accountUser=session?.user||null;setTimeout(loadAccount,0);});
+    sb.auth.onAuthStateChange((_event, session)=>{accountUser=session?.user||null;accountProfile=null;refreshDisplayName();setTimeout(loadAccount,0);});
     loadAccount();
   }
 
@@ -351,31 +383,14 @@
     } catch (e) { toast(e.message, 'err'); }
   }
 
-  function askName() {
-    return new Promise(resolve => {
-      const input = $('nameModalInput');
-      input.value = '';
-      input.placeholder = defaultName();
-      show('nameModal');
-      setTimeout(() => input.focus(), 50);
-      $('nameForm').onsubmit = e => {
-        e.preventDefault();
-        const n = input.value.trim().slice(0, 20);
-        if (n) { prefs.name = n; savePrefs(); $('nameInput').value = n; }
-        hide('nameModal');
-        resolve(n || input.placeholder);
-      };
-    });
-  }
 
   async function joinOnline(code, fromLink) {
     code = String(code || '').trim().toUpperCase();
     if (!/^[A-Z0-9]{5}$/.test(code)) return toast('Enter the 5 character game code', 'err');
     const token = store.get('chess.tok.' + code) || '';
-    let name = (prefs.name || '').trim();
-    if (!token && !name && fromLink) name = await askName();
+    const name = currentDisplayName();
     try {
-      const j = await api('/api/join', { code, token, name: name || defaultName() });
+      const j = await api('/api/join', { code, token, name });
       if (j.token) store.set('chess.tok.' + code, j.token);
       enterRoom(code, j.token || '');
       if (j.role === 's') toast("The game is full – you're watching", 'ok');
@@ -777,11 +792,12 @@
       const p = online.snap && online.snap.players[col];
       const profile = online.playerProfiles && online.playerProfiles[col];
       const avatar = p?.avatar_url || profile?.avatar_url || (online.role === col ? accountProfile?.avatar_url : null) || DEFAULT_AVATAR;
-      return { name: p ? p.name : 'Waiting…', avatar, you: online.role === col, conn: p ? p.connected : false, waiting: !p };
+      const isMe = online.role === col;
+      return { name: isMe ? currentDisplayName() : (profile?.username || p?.name || 'Waiting…'), avatar, you: isMe, conn: p ? p.connected : false, waiting: !p };
     }
     if (mode === 'ai') {
       return col === cfg.side
-        ? { name: (prefs.name || '').trim() || 'You', avatar: accountProfile?.avatar_url || DEFAULT_AVATAR, you: true }
+        ? { name: currentDisplayName(), avatar: accountProfile?.avatar_url || DEFAULT_AVATAR, you: true }
         : { name: `Computer · ${LEVELS[cfg.level]}`, avatar: DEFAULT_AVATAR, you: false, thinking: ui.aiThinking };
     }
     return { name: colName(col), avatar: DEFAULT_AVATAR };
@@ -1084,8 +1100,7 @@
   }
   ['onlineColor', 'aiLevel', 'aiColor'].forEach(initSeg);
 
-  $('nameInput').value = prefs.name;
-  $('nameInput').addEventListener('input', e => { prefs.name = e.target.value.slice(0, 20); savePrefs(); });
+  refreshDisplayName();
   $('createBtn').addEventListener('click', createOnline);
   $('joinBtn').addEventListener('click', () => joinOnline($('joinCode').value, false));
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinOnline($('joinCode').value, false); });
