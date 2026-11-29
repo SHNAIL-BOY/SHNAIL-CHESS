@@ -3,7 +3,17 @@
   const C = window.Chess;
   const { opp, legalMoves, inCheck, kingPos, positionKey, initialState, gameResult, playMove, findMove } = C;
   const VAL = C.VAL;
-  const GLYPH = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟︎' };
+  const PIECE_FILE = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', P: 'pawn' };
+  function pieceImage(piece, className) {
+    const img = document.createElement('img');
+    const color = piece[0] === 'w' ? 'white' : 'black';
+    img.className = className || '';
+    img.src = `assets/pieces/${color}_${PIECE_FILE[piece[1]]}.png`;
+    img.alt = '';
+    img.draggable = false;
+    img.decoding = 'async';
+    return img;
+  }
   const LEVELS = { 1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Expert' };
   const $ = id => document.getElementById(id);
   const boardEl = $('board');
@@ -422,7 +432,7 @@
       b.title = { Q: 'Queen', R: 'Rook', B: 'Bishop', N: 'Knight' }[t];
       const sp = document.createElement('span');
       sp.className = 'pcx ' + col;
-      sp.textContent = GLYPH[t];
+      sp.appendChild(pieceImage(col + t, 'promo-sprite'));
       b.appendChild(sp);
       b.onclick = () => { hide('promoModal'); commit(ms.find(m => m.promo === t), opts); };
       box.appendChild(b);
@@ -524,7 +534,7 @@
           sq.classList.add('has-piece');
           const pc = document.createElement('div');
           pc.className = 'pc ' + p[0];
-          pc.textContent = GLYPH[p[1]];
+          pc.appendChild(pieceImage(p, 'pc-sprite'));
           if (ui.drag && ui.drag.moved && ui.drag.from[0] === r && ui.drag.from[1] === c) pc.classList.add('dragging');
           sq.appendChild(pc);
         }
@@ -640,7 +650,8 @@
       const info = playerInfo(col);
       const av = $(pre + 'Avatar');
       av.className = 'avatar ' + col;
-      av.textContent = GLYPH.K;
+      av.textContent = '';
+      av.appendChild(pieceImage(col + 'K', 'avatar-sprite'));
       $(pre + 'Name').textContent = info.name;
       $(pre + 'Tag').textContent = info.thinking ? 'thinking…' : (info.you && mode !== 'local' ? 'you' : '');
       const dot = $(pre + 'Dot');
@@ -655,7 +666,7 @@
       for (const t of mine.arr) {
         const sp = document.createElement('span');
         sp.className = 'cp ' + opp(col);
-        sp.textContent = GLYPH[t];
+        sp.appendChild(pieceImage(opp(col) + t, 'captured-sprite'));
         box.appendChild(sp);
       }
       const diff = mine.value - theirs.value;
@@ -866,9 +877,8 @@
       const size = boardEl.getBoundingClientRect().width / 8;
       const g = document.createElement('div');
       g.className = 'ghost ' + p[0];
-      g.textContent = GLYPH[p[1]];
+      g.appendChild(pieceImage(p, 'ghost-sprite'));
       g.style.width = g.style.height = size + 'px';
-      g.style.fontSize = size * 0.84 + 'px';
       document.body.appendChild(g);
       d.ghost = g;
       const src = boardEl.children[sqIndex(d.from[0], d.from[1])].querySelector('.pc');
