@@ -1,4 +1,3 @@
-// Runs the computer player off the main thread so the UI never freezes.
 importScripts('/engine.js');
 
 self.onmessage = function (e) {
