@@ -1,7 +1,3 @@
-/* =========================================================
-   Chess Online – client
-   Modes: 'online' (server-authoritative), 'ai' (vs computer), 'local' (pass & play)
-   ========================================================= */
 (() => {
   'use strict';
   const C = window.Chess;
@@ -134,16 +130,34 @@
   const show = id => $(id).classList.remove('hidden');
   const hide = id => $(id).classList.add('hidden');
 
-  /* -------------------------------- api helpers ------------------------------- */
+  /* -------------------------- Supabase SQL/RPC API -------------------------- */
+  const sb = window.chessSupabase;
   async function api(path, body) {
-    let r;
-    try {
-      r = await fetch((window.CHESS_API_URL || '').replace(/\/$/, '') + path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(window.CHESS_SUPABASE_ANON_KEY ? { apikey: window.CHESS_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.CHESS_SUPABASE_ANON_KEY } : {}) }, body: JSON.stringify(body) });
-    } catch (e) { throw new Error('Cannot reach the server'); }
-    let j = {};
-    try { j = await r.json(); } catch (e) { /* ignore */ }
-    if (!r.ok) throw new Error(j.error || 'Request failed');
-    return j;
+    if (!sb) throw new Error('Supabase is not configured');
+    let name, args;
+    if (path === '/api/create') {
+      name = 'chess_create_room';
+      args = { p_color: body.color, p_base: body.tc.base, p_inc: body.tc.inc, p_name: body.name };
+    } else if (path === '/api/join') {
+      name = 'chess_join_room';
+      args = { p_code: body.code, p_token: body.token || '', p_name: body.name };
+    } else if (path === '/api/move') {
+      name = 'chess_room_action';
+      args = { p_code: body.code, p_token: body.token, p_action: { type: 'move', move: body.move } };
+    } else if (path === '/api/action') {
+      name = 'chess_room_action';
+      args = { p_code: body.code, p_token: body.token, p_action: body };
+    } else {
+      throw new Error('Unsupported multiplayer request');
+    }
+    const { data, error } = await sb.rpc(name, args);
+    if (error) throw new Error(error.message || 'Database request failed');
+    return data;
+  }
+  async function getRoomSnapshot(code, token) {
+    const { data, error } = await sb.rpc('chess_get_room', { p_code: code, p_token: token || '' });
+    if (error) throw new Error(error.message || 'Room unavailable');
+    return data;
   }
   const defaultName = () => 'Guest' + (100 + Math.floor(Math.random() * 900));
   const myName = () => (prefs.name || '').trim() || defaultName();
@@ -243,9 +257,7 @@
     const poll = async () => {
       if (online !== o) return;
       try {
-        const r = await fetch((window.CHESS_API_URL || '').replace(/\/$/, '') + '/api/state?code=' + o.code + '&token=' + encodeURIComponent(o.token), { cache: 'no-store', headers: window.CHESS_SUPABASE_ANON_KEY ? { apikey: window.CHESS_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.CHESS_SUPABASE_ANON_KEY } : {} });
-        if (!r.ok) throw new Error('Game not found');
-        const snap = await r.json();
+        const snap = await getRoomSnapshot(o.code, o.token);
         if (online !== o) return;
         o.connected = true;
         applySnapshot(snap);
@@ -257,6 +269,7 @@
       if (online === o) o.pollTimer = setTimeout(poll, 1200);
     };
     poll();
+    // Polling uses the protected RPC; the raw room table is intentionally not public.
   }
 
   function leaveOnline() {
@@ -353,12 +366,12 @@
     const o = online;
     try {
       await api('/api/move', { code: o.code, token: o.token, move: C.compact(m) });
+      if (G && G.info && G.info.result) await api('/api/action', { code: o.code, token: o.token, type: 'result', result: G.info.result });
     } catch (e) {
       toast(e.message, 'err');
       try {
-        const r = await fetch((window.CHESS_API_URL || '').replace(/\/$/, '') + '/api/state?code=' + o.code + '&token=' + encodeURIComponent(o.token), { headers: window.CHESS_SUPABASE_ANON_KEY ? { apikey: window.CHESS_SUPABASE_ANON_KEY, Authorization: 'Bearer ' + window.CHESS_SUPABASE_ANON_KEY } : {} });
-        const s = await r.json();
-        if (online === o && r.ok) { o.gameNo = null; applySnapshot(s); }
+        const s = await getRoomSnapshot(o.code, o.token);
+        if (online === o) { o.gameNo = null; applySnapshot(s); }
       } catch (e2) { /* ignore */ }
     }
   }
