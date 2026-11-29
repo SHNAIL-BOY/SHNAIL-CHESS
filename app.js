@@ -172,6 +172,99 @@
   const defaultName = () => 'Guest' + (100 + Math.floor(Math.random() * 900));
   const myName = () => (prefs.name || '').trim() || defaultName();
 
+  /* -------------------------- accounts / ratings / friends -------------------------- */
+  let accountUser = null, accountProfile = null;
+  const accountNotice = msg => toast(msg, 'ok');
+  async function loadAccount() {
+    if (!sb) return;
+    const { data: { user } } = await sb.auth.getUser();
+    accountUser = user || null;
+    $('authControls').classList.toggle('hidden', !!user);
+    $('profileControls').classList.toggle('hidden', !user);
+    if (!user) {
+      $('accountHeading').textContent = 'Guest account';
+      $('accountSummary').textContent = 'Sign in to save your rating, profile and friends.';
+      $('profileAvatar').src = 'assets/default-avatar.svg';
+      return;
+    }
+    const { data, error } = await sb.from('chess_profiles').select('*').eq('id', user.id).maybeSingle();
+    if (error) { toast('Account tables need the SQL setup: ' + error.message, 'err'); return; }
+    accountProfile = data;
+    $('accountHeading').textContent = data.username || user.email;
+    $('accountSummary').textContent = user.email;
+    $('profileRating').textContent = data.rating ?? 1200;
+    $('profileGames').textContent = data.games_played ?? 0;
+    $('profileAvatar').src = data.avatar_url || 'assets/default-avatar.svg';
+    await loadFriends();
+  }
+  async function loadFriends() {
+    if (!accountUser) return;
+    const box = $('friendsList'); box.textContent = 'Loading…';
+    const { data, error } = await sb.from('chess_friendships')
+      .select('id, requester_id, addressee_id, status, requester:chess_profiles!chess_friendships_requester_id_fkey(username,rating,avatar_url), addressee:chess_profiles!chess_friendships_addressee_id_fkey(username,rating,avatar_url)')
+      .or(`requester_id.eq.${accountUser.id},addressee_id.eq.${accountUser.id}`).order('created_at', { ascending: false });
+    if (error) { box.textContent = error.message; return; }
+    box.textContent = '';
+    (data || []).forEach(f => {
+      const incoming = f.addressee_id === accountUser.id && f.status === 'pending';
+      const person = f.requester_id === accountUser.id ? f.addressee : f.requester;
+      const row = document.createElement('div'); row.className = 'friend-row';
+      const label = document.createElement('span');
+      label.textContent = `${person?.username || 'Player'} · ${person?.rating ?? 1200} ELO · ${f.status}`;
+      row.appendChild(label);
+      if (incoming) {
+        const accept = document.createElement('button'); accept.className='btn small'; accept.textContent='Accept';
+        accept.onclick=async()=>{const {error}=await sb.from('chess_friendships').update({status:'accepted'}).eq('id',f.id); if(error)toast(error.message,'err'); else loadFriends();};
+        row.appendChild(accept);
+      } else if (f.status === 'accepted') {
+        const remove=document.createElement('button'); remove.className='btn small'; remove.textContent='Remove';
+        remove.onclick=async()=>{const {error}=await sb.from('chess_friendships').delete().eq('id',f.id);if(error)toast(error.message,'err');else loadFriends();};
+        row.appendChild(remove);
+      }
+      box.appendChild(row);
+    });
+    if (!box.children.length) box.textContent = 'No friends yet. Add someone by username.';
+  }
+  async function signIn(signUp) {
+    const email=$('authEmail').value.trim(), password=$('authPassword').value, username=$('authUsername').value.trim();
+    if (!email || !password) return toast('Enter your email and password','err');
+    const result = signUp
+      ? await sb.auth.signUp({email,password,options:{data:{username}}})
+      : await sb.auth.signInWithPassword({email,password});
+    if (result.error) return toast(result.error.message,'err');
+    if (signUp && !result.data.session) toast('Check your email to confirm your account.','ok');
+    else { await loadAccount(); accountNotice(signUp?'Account created':'Signed in'); }
+  }
+  $('signInBtn').addEventListener('click',()=>signIn(false));
+  $('signUpBtn').addEventListener('click',()=>signIn(true));
+  $('signOutBtn').addEventListener('click',async()=>{await sb.auth.signOut();accountUser=null;accountProfile=null;loadAccount();});
+  $('addFriendBtn').addEventListener('click',async()=>{
+    if(!accountUser)return;
+    const username=$('friendUsername').value.trim(); if(!username)return;
+    const {data:person,error}=await sb.from('chess_profiles').select('id').ilike('username',username).maybeSingle();
+    if(error||!person)return toast(error?.message||'Username not found','err');
+    if(person.id===accountUser.id)return toast("You can't add yourself",'err');
+    const {error:e}=await sb.from('chess_friendships').insert({requester_id:accountUser.id,addressee_id:person.id,status:'pending'});
+    if(e)toast(e.message,'err');else{$('friendUsername').value='';accountNotice('Friend request sent');loadFriends();}
+  });
+  $('avatarUpload').addEventListener('change',async e=>{
+    const file=e.target.files?.[0]; if(!file||!accountUser)return;
+    if(file.size>2*1024*1024)return toast('Choose an image under 2 MB','err');
+    if(!/^image\/(png|jpeg|webp)$/.test(file.type))return toast('Use PNG, JPG or WebP','err');
+    const ext=file.type==='image/jpeg'?'jpg':file.type.split('/')[1], path=`${accountUser.id}/avatar.${ext}`;
+    const {error:upErr}=await sb.storage.from('chess-avatars').upload(path,file,{upsert:true,contentType:file.type});
+    if(upErr)return toast(upErr.message,'err');
+    const {data}=sb.storage.from('chess-avatars').getPublicUrl(path);
+    const url=data.publicUrl+'?v='+Date.now();
+    const {error}=await sb.from('chess_profiles').update({avatar_url:url}).eq('id',accountUser.id);
+    if(error)toast(error.message,'err');else{$('profileAvatar').src=url;accountNotice('Profile picture updated');}
+  });
+  if (sb) {
+    sb.auth.onAuthStateChange((_event, session)=>{accountUser=session?.user||null;setTimeout(loadAccount,0);});
+    loadAccount();
+  }
+
+
   /* ------------------------------- starting games ------------------------------ */
   function resetUi() {
     aiToken++;
@@ -327,6 +420,13 @@
     const prev = o.snap;
     o.snap = s;
     o.role = s.you;
+    if (accountUser && o.token && (s.you === 'w' || s.you === 'b') && !o.accountLinked) {
+      o.accountLinked = true;
+      sb.rpc('chess_link_room_account',{p_code:o.code,p_token:o.token}).then(({error})=>{
+        if(error){o.accountLinked=false;console.warn('Could not link account to match:',error.message);}
+      });
+    }
+
     o.clock = { w: s.clock.w, b: s.clock.b, running: s.clock.running, turn: s.clock.turn, at: performance.now() };
 
     if (s.gameNo !== o.gameNo) {
@@ -496,6 +596,13 @@
     tickClocks();
 
     const res = resultNow();
+    if (res && mode === 'online' && online && accountUser && online.token && !online.ratingSubmitted) {
+      online.ratingSubmitted = true;
+      sb.rpc('chess_record_elo_result',{p_code:online.code,p_token:online.token,p_result:res}).then(({data,error})=>{
+        if(error){online.ratingSubmitted=false;toast('Rating update failed: '+error.message,'err');}
+        else {toast(`Rating updated: ${data?.rating ?? 'saved'} ELO`,'ok');loadAccount();}
+      });
+    }
     if (res && lastAnnounced !== G.id) {
       lastAnnounced = G.id;
       sfx.end();
