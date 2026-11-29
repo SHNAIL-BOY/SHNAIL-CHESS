@@ -28,6 +28,23 @@
         <button id="resumeBtn" class="btn primary small">Resume</button>
       </div>
 
+      <section class="account-panel card" id="accountPanel">
+        <div class="account-head"><div><h2 id="accountHeading">Guest account</h2><p id="accountSummary">Sign in to save your rating, profile and friends.</p></div><div class="account-avatar-wrap"><img id="profileAvatar" alt="Profile picture" src="assets/default-avatar.svg"></div></div>
+        <div id="authControls" class="auth-controls">
+          <input id="authEmail" type="email" placeholder="Email" autocomplete="email">
+          <input id="authPassword" type="password" placeholder="Password" autocomplete="current-password">
+          <input id="authUsername" maxlength="20" placeholder="Username" autocomplete="nickname">
+          <div class="auth-actions"><button id="signInBtn" class="btn primary">Sign in</button><button id="signUpBtn" class="btn">Create account</button></div>
+        </div>
+        <div id="profileControls" class="hidden">
+          <div class="profile-stats"><div><b id="profileRating">1200</b><span>ELO</span></div><div><b id="profileGames">0</b><span>Games</span></div></div>
+          <label class="upload-avatar">Change profile picture<input id="avatarUpload" type="file" accept="image/png,image/jpeg,image/webp"></label>
+          <div class="friend-add"><input id="friendUsername" maxlength="20" placeholder="Friend's username"><button id="addFriendBtn" class="btn">Add friend</button></div>
+          <div class="friends-heading">Friends & requests</div><div id="friendsList" class="friends-list"></div>
+          <button id="signOutBtn" class="btn small">Sign out</button>
+        </div>
+      </section>
+
       <div class="cards">
         <article class="menu-card featured">
           <div class="mc-head"><span class="mc-icon">&#9823;&#xFE0E;</span><h2>Play a friend online</h2></div>
