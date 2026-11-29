@@ -337,3 +337,48 @@ input:focus, select:focus, .btn:focus-visible, button:focus-visible { outline: 2
 .friend-add{display:flex;gap:8px;margin:14px 0}.friends-heading{margin:14px 0 7px}.friends-list{display:grid;gap:6px;margin-bottom:12px}
 .friend-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;background:var(--bg,#171a20);border-radius:9px;font-size:13px}.friend-row button{padding:5px 9px}
 @media(max-width:520px){.auth-controls{grid-template-columns:1fr}.auth-controls #authUsername,.auth-actions{grid-column:auto}.friend-add{flex-wrap:wrap}.friend-add input{flex:1 1 150px}}
+
+/* Left-side account shortcut and slide-out profile drawer */
+.account-toggle {
+  position: fixed; left: 14px; top: 50%; transform: translateY(-50%); z-index: 35;
+  display: flex; align-items: center; gap: 10px; min-width: 142px; max-width: 190px;
+  padding: 9px 12px 9px 9px; border: 1px solid var(--line); border-radius: 14px;
+  color: var(--text); background: rgba(28, 32, 41, .96); box-shadow: 0 10px 30px rgba(0,0,0,.35);
+  cursor: pointer; text-align: left; backdrop-filter: blur(12px);
+}
+.account-toggle:hover { background: var(--panel2); border-color: var(--accent); }
+.account-toggle > img { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; flex: none; background: var(--bg2); border: 1px solid var(--line); }
+.account-toggle-copy { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.account-toggle-copy strong { font-size: .82rem; }
+.account-toggle-copy small { color: var(--muted); font-size: .72rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; max-width: 100px; }
+.account-toggle-chevron { margin-left: auto; color: var(--muted); font-size: 1.35rem; line-height: 1; }
+.account-backdrop { position: fixed; inset: 0; z-index: 89; border: 0; padding: 0; background: rgba(5,7,11,.66); backdrop-filter: blur(3px); cursor: default; }
+.account-drawer {
+  position: fixed; inset: 0 auto 0 0; z-index: 90; width: min(420px, calc(100vw - 32px));
+  padding: max(18px, env(safe-area-inset-top)) 18px max(20px, env(safe-area-inset-bottom));
+  overflow-y: auto; overscroll-behavior: contain; color: var(--text);
+  background: linear-gradient(180deg, #222733 0%, var(--panel) 100%);
+  border-right: 1px solid var(--line); box-shadow: 20px 0 60px rgba(0,0,0,.45);
+  animation: accountDrawerIn .2s ease-out;
+}
+.account-drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; color: var(--muted); font-size: .72rem; font-weight: 800; letter-spacing: .14em; }
+.account-drawer-head .icon-btn { font-size: 1.45rem; }
+.account-panel { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.account-head { align-items: center; }
+.account-head h2 { font-size: 1.35rem; }
+.account-head p { overflow-wrap: anywhere; }
+.account-avatar-wrap { width: 64px; height: 64px; border: 1px solid var(--line); }
+.account-avatar-wrap img { display: block; }
+.game-avatar-image { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+body.account-drawer-open { overflow: hidden; }
+@keyframes accountDrawerIn { from { transform: translateX(-18px); opacity: .65; } to { transform: translateX(0); opacity: 1; } }
+@media (max-width: 760px) {
+  .account-toggle { top: auto; bottom: max(14px, env(safe-area-inset-bottom)); left: 12px; transform: none; }
+}
+@media (max-width: 420px) {
+  .account-toggle { min-width: 0; padding: 8px; }
+  .account-toggle-copy { display: none; }
+  .account-toggle-chevron { margin-left: 0; }
+  .account-toggle > img { width: 32px; height: 32px; }
+  .account-drawer { padding-left: 14px; padding-right: 14px; }
+}
