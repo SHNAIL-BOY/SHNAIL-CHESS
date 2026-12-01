@@ -8,8 +8,14 @@
   function pieceImage(piece, className) {
     const img = document.createElement('img');
     const color = piece[0] === 'w' ? 'white' : 'black';
+    const standardSrc = `assets/pieces/${color}_${PIECE_FILE[piece[1]]}.png`;
+    const isShnailPiece = mode === 'ai' && cfg.bonusBot === 'shnail' && piece[0] === opp(cfg.side);
     img.className = className || '';
-    img.src = `assets/pieces/${color}_${PIECE_FILE[piece[1]]}.png`;
+    img.src = isShnailPiece ? `assets/bonus-shnail/${PIECE_FILE[piece[1]]}.png` : standardSrc;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = standardSrc;
+    };
     img.alt = '';
     img.draggable = false;
     img.decoding = 'async';
@@ -25,6 +31,12 @@
     set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } },
     del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
   };
+  const SHNAIL_UNLOCK_KEY = 'chess.bonus.shnail.unlocked';
+  function shnailUnlocked() { return store.get(SHNAIL_UNLOCK_KEY) === '1'; }
+  function refreshBonusBots() {
+    const card = $('bonusBotCard');
+    if (card) card.classList.toggle('hidden', !shnailUnlocked());
+  }
   let prefs = { theme: 'classic', sound: true, hints: true };
   try { Object.assign(prefs, JSON.parse(store.get('chess.prefs') || '{}')); } catch (e) { /* ignore */ }
   function savePrefs() {
@@ -80,7 +92,7 @@
   let mode = null;                 // 'online' | 'ai' | 'local' | null
   let G = null;                    // current game
   let ui = newUi();
-  const cfg = { level: 2, side: 'w' };
+  const cfg = { level: 2, side: 'w', bonusBot: null };
   let online = null;
   let aiWorker = null, aiToken = 0, aiReq = 0;
   let lastAnnounced = null;
@@ -363,8 +375,25 @@
   function startAI(keepSide) {
     resetUi();
     mode = 'ai';
+    cfg.bonusBot = null;
     if (!keepSide) {
       cfg.level = +$('aiLevel').dataset.value;
+      const s = $('aiColor').dataset.value;
+      cfg.side = s === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : s;
+    }
+    ui.flipped = cfg.side === 'b';
+    G = freshGame(); analyze();
+    showScreen('game'); render();
+    maybeAI();
+  }
+
+  function startShnailBot(keepSide) {
+    if (!shnailUnlocked()) return toast('Beat the computer to unlock Shnail.', 'err');
+    resetUi();
+    mode = 'ai';
+    cfg.bonusBot = 'shnail';
+    cfg.level = 2;
+    if (!keepSide) {
       const s = $('aiColor').dataset.value;
       cfg.side = s === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : s;
     }
@@ -628,7 +657,7 @@
     const token = ++aiToken;
     renderStatus(); renderPlayers();
     const started = Date.now();
-    runAI(cur(), cfg.level).then(mc => {
+    runAI(cur(), cfg.bonusBot === 'shnail' ? 2 : cfg.level).then(mc => {
       const wait = Math.max(0, 450 - (Date.now() - started));
       setTimeout(() => {
         if (token !== aiToken || mode !== 'ai') return;
@@ -664,6 +693,11 @@
     tickClocks();
 
     const res = resultNow();
+    if (res && mode === 'ai' && cfg.bonusBot !== 'shnail' && res.type === 'mate' && res.winner === cfg.side && !shnailUnlocked()) {
+      store.set(SHNAIL_UNLOCK_KEY, '1');
+      refreshBonusBots();
+      toast('Bonus bot unlocked: Shnail!', 'ok');
+    }
     if (res && mode === 'online' && online && accountUser && online.token && !online.ratingSubmitted) {
       online.ratingSubmitted = true;
       sb.rpc('chess_record_elo_result',{p_code:online.code,p_token:online.token,p_result:res}).then(({data,error})=>{
@@ -774,9 +808,10 @@
         sub = 'You are watching' + (online.snap.spectators > 1 ? ` with ${online.snap.spectators - 1} other${online.snap.spectators > 2 ? 's' : ''}` : '');
       }
     } else if (mode === 'ai') {
-      if (ui.aiThinking) main = 'Computer is thinking…';
-      else { main = s.turn === cfg.side ? 'Your move' : "Computer's move"; if (s.turn === cfg.side) card.classList.add('mine'); }
-      sub = check ? (s.turn === cfg.side ? 'You are in check!' : 'Computer is in check') : '';
+      const opponentName = cfg.bonusBot === 'shnail' ? 'Shnail' : 'Computer';
+      if (ui.aiThinking) main = `${opponentName} is thinking…`;
+      else { main = s.turn === cfg.side ? 'Your move' : `${opponentName}'s move`; if (s.turn === cfg.side) card.classList.add('mine'); }
+      sub = check ? (s.turn === cfg.side ? 'You are in check!' : `${opponentName} is in check`) : '';
     } else {
       main = `${colName(s.turn)} to move`;
       sub = check ? 'Check!' : '';
@@ -796,9 +831,13 @@
       return { name: isMe ? currentDisplayName() : (profile?.username || p?.name || 'Waiting…'), avatar, you: isMe, conn: p ? p.connected : false, waiting: !p };
     }
     if (mode === 'ai') {
-      return col === cfg.side
-        ? { name: currentDisplayName(), avatar: accountProfile?.avatar_url || DEFAULT_AVATAR, you: true }
-        : { name: `Computer · ${LEVELS[cfg.level]}`, avatar: DEFAULT_AVATAR, you: false, thinking: ui.aiThinking };
+      if (col === cfg.side) {
+        return { name: currentDisplayName(), avatar: accountProfile?.avatar_url || DEFAULT_AVATAR, you: true };
+      }
+      if (cfg.bonusBot === 'shnail') {
+        return { name: 'Shnail', avatar: 'assets/bots/shnailboy.png', you: false, thinking: ui.aiThinking };
+      }
+      return { name: `Computer · ${LEVELS[cfg.level]}`, avatar: DEFAULT_AVATAR, you: false, thinking: ui.aiThinking };
     }
     return { name: colName(col), avatar: DEFAULT_AVATAR };
   }
@@ -892,8 +931,8 @@
     const player = online_ && myOnlineColor();
     const snap = online_ ? online.snap : null;
 
-    $('barTitle').textContent = online_ ? 'Online game' : mode === 'ai' ? 'Vs computer' : 'Pass & play';
-    $('barSub').textContent = online_ ? online.code : mode === 'ai' ? LEVELS[cfg.level] : '';
+    $('barTitle').textContent = online_ ? 'Online game' : mode === 'ai' ? (cfg.bonusBot === 'shnail' ? 'Vs Shnail' : 'Vs computer') : 'Pass & play';
+    $('barSub').textContent = online_ ? online.code : mode === 'ai' ? (cfg.bonusBot === 'shnail' ? 'Bonus bot · Mildly smart' : LEVELS[cfg.level]) : '';
 
     // invite card
     const needInvite = online_ && player && snap && !bothSeated() && !res;
@@ -1101,6 +1140,8 @@
   ['onlineColor', 'aiLevel', 'aiColor'].forEach(initSeg);
 
   refreshDisplayName();
+  refreshBonusBots();
+  $('shnailBotBtn').addEventListener('click', startShnailBot);
   $('createBtn').addEventListener('click', createOnline);
   $('joinBtn').addEventListener('click', () => joinOnline($('joinCode').value, false));
   $('joinCode').addEventListener('keydown', e => { if (e.key === 'Enter') joinOnline($('joinCode').value, false); });
@@ -1112,7 +1153,7 @@
   $('homeBtn').addEventListener('click', () => goHome());
   $('flipBtn').addEventListener('click', () => { ui.flipped = !ui.flipped; render(); });
   $('undoBtn').addEventListener('click', undo);
-  $('newBtn').addEventListener('click', () => { if (mode === 'ai') startAI(true); else startLocal(); });
+  $('newBtn').addEventListener('click', () => { if (mode === 'ai') { if (cfg.bonusBot === 'shnail') startShnailBot(true); else startAI(true); } else startLocal(); });
   $('drawBtn').addEventListener('click', () => postAction('draw-offer'));
   $('acceptDraw').addEventListener('click', () => postAction('draw-accept'));
   $('declineDraw').addEventListener('click', () => postAction('draw-decline'));
@@ -1161,7 +1202,7 @@
   $('resultNew').addEventListener('click', () => {
     hide('resultModal');
     if (mode === 'online') goHome();
-    else if (mode === 'ai') startAI(true);
+    else if (mode === 'ai') { if (cfg.bonusBot === 'shnail') startShnailBot(true); else startAI(true); }
     else startLocal();
   });
   $('resultRematch').addEventListener('click', () => { postAction('rematch'); $('resultRematch').disabled = true; $('resultRematch').textContent = 'Waiting for opponent…'; });
