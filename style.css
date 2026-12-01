@@ -1367,3 +1367,40 @@
     }
 }
  
+
+
+/* ----------------------------- bonus chess bots ----------------------------- */
+.bonus-bot-profile {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  margin: 10px 0 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: rgba(70, 210, 105, .07);
+}
+.bonus-bot-avatar {
+  width: 58px;
+  height: 58px;
+  flex: 0 0 58px;
+  border-radius: 12px;
+  object-fit: cover;
+  border: 1px solid rgba(80, 230, 125, .5);
+}
+.bonus-bot-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.bonus-bot-copy strong {
+  font-size: 1.05rem;
+}
+.bonus-bot-copy span {
+  color: var(--muted);
+  font-size: .82rem;
+}
+.bonus-bot-card {
+  border-color: rgba(80, 230, 125, .45);
+  box-shadow: 0 0 0 1px rgba(80, 230, 125, .08) inset;
+}
