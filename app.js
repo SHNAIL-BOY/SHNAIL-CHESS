@@ -388,7 +388,7 @@
   }
 
   function startShnailBot(keepSide) {
-    if (!shnailUnlocked()) return toast('Beat the computer to unlock Shnail.', 'err');
+    if (!shnailUnlocked()) return toast('Finish a game against the computer to unlock Shnail.', 'err');
     resetUi();
     mode = 'ai';
     cfg.bonusBot = 'shnail';
@@ -693,7 +693,7 @@
     tickClocks();
 
     const res = resultNow();
-    if (res && mode === 'ai' && cfg.bonusBot !== 'shnail' && res.type === 'mate' && res.winner === cfg.side && !shnailUnlocked()) {
+    if (res && mode === 'ai' && cfg.bonusBot !== 'shnail' && !shnailUnlocked()) {
       store.set(SHNAIL_UNLOCK_KEY, '1');
       refreshBonusBots();
       toast('Bonus bot unlocked: Shnail!', 'ok');
